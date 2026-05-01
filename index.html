@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Labour Invoice Generator</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Arial:wght@400;700&display=swap');
+
+        body {
+            background-color: #f1f5f9;
+            font-family: Arial, sans-serif;
+            color: #000;
+        }
+
+        /* Editable areas subtle hover effect (Invisible normally to maintain layout) */
+        [contenteditable="true"] {
+            outline: none;
+            cursor: text;
+            transition: background-color 0.2s;
+            min-width: 10px;
+            display: inline-block;
+        }
+        .no-print [contenteditable="true"]:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+        .no-print [contenteditable="true"]:focus {
+            background-color: rgba(59, 130, 246, 0.2);
+        }
+
+        /* A4 Page Styling */
+        .print-container {
+            background-color: white;
+            max-width: 210mm; /* A4 width */
+            min-height: 297mm; /* A4 height */
+            margin: 10px auto;
+            padding: 5mm 15mm 15mm 15mm;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            font-size: 11px;
+            line-height: 1.3;
+        }
+
+        /* Table structural formatting */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            vertical-align: top;
+            padding: 4px 2px;
+        }
+        th {
+            font-weight: normal;
+        }
+
+        /* Print Mode specifics */
+        @media print {
+            body {
+                background-color: white;
+                margin: 0;
+                padding: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 2mm 10mm !important;
+                width: 100% !important;
+                max-width: none !important;
+                min-height: auto !important;
+            }
+            @page {
+                size: A4;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Lock Screen UI -->
+    <div id="lockScreen" class="fixed inset-0 bg-slate-900 z-[100] flex flex-col items-center justify-center transition-opacity duration-500 no-print">
+        <div class="bg-white p-10 rounded-xl shadow-2xl max-w-sm w-full text-center transform transition-all duration-300" id="loginCard">
+            <img src="https://www.tvsmotor.com/-/media/28DECBlogs/TVS-Motor-Logo.jpg?h=381&w=2000&la=en&hash=F293283CD95FB33A306F8DD2DD54D5B9" alt="TVS Logo" class="h-10 mx-auto mb-8 object-contain" />
+            
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">System Access</h2>
+            <p class="text-slate-500 text-sm mb-8">Kripya apna 4-digit PIN enter karein</p>
+            
+            <div class="flex justify-center mb-2">
+                <input type="password" id="pinInput" maxlength="4" class="w-full text-center text-4xl tracking-[0.5em] border-b-2 border-slate-300 focus:border-red-600 focus:outline-none pb-2 font-mono text-slate-700 bg-transparent transition-colors" placeholder="••••" autofocus autocomplete="off">
+            </div>
+            
+            <div id="errorMessage" class="text-red-500 text-sm mb-8 h-5 opacity-0 transition-opacity font-semibold">Galat PIN. Kripya dobara try karein.</div>
+            
+            <button onclick="checkPin()" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-lg shadow-red-500/30 flex justify-center items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                Unlock Invoice
+            </button>
+        </div>
+    </div>
+
+    <!-- App Content Wrapper (Hidden initially) -->
+    <div id="appContent" class="hidden">
+
+    <!-- Controls for App (Hidden during Print) -->
+    <div class="no-print flex justify-center gap-4 py-4 bg-slate-800 text-white sticky top-0 z-50 shadow-md">
+        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 px-6 py-2 rounded font-bold shadow transition flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+            Print / Save PDF
+        </button>
+        <button onclick="addRow()" class="bg-green-600 hover:bg-green-500 px-6 py-2 rounded font-bold shadow transition flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            Add New Item
+        </button>
+    </div>
+
+    <!-- Main Invoice Container (A4 Size) -->
+    <div class="print-container">
+        
+        <!-- Top Header: Dates & Logo -->
+        <div class="flex justify-between items-start text-[10px] mb-6">
+            <div id="top-date-display" contenteditable="true" spellcheck="false">16/11/2024, 17:47</div>
+            <div class="font-bold text-center" contenteditable="true" spellcheck="false">Print</div>
+            <div class="text-right">
+                <div class="flex items-center justify-end">
+                    <img src="https://www.tvsmotor.com/-/media/28DECBlogs/TVS-Motor-Logo.jpg?h=381&w=2000&la=en&hash=F293283CD95FB33A306F8DD2DD54D5B9" alt="TVS Logo" class="h-6 object-contain" />
+                </div>
+            </div>
+        </div>
+
+        <!-- Invoice Title Row -->
+        <div class="flex justify-between items-center border-y border-gray-400 py-3 text-[12px] font-bold mb-4" style="box-shadow: 0 1px 2px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.8);">
+            <div class="w-1/3 flex"><span class="w-[85px]">Invoice No</span><span>:</span><span contenteditable="true" spellcheck="false">2240</span></div>
+            <div class="w-1/3 text-center" contenteditable="true" spellcheck="false">Service Labour Invoice</div>
+            <div class="w-1/3 text-right">Invoice Date<span id="invoice-date-input" contenteditable="true" spellcheck="false">:16/11/2024 17:47</span></div>
+        </div>
+
+        <!-- Addresses -->
+        <div class="flex mb-4">
+            <div class="w-[45%] pr-4 leading-tight">
+                <div contenteditable="true" spellcheck="false">Brothers Automobiles<br>Hapur Bulandshar road<br><br>Gulaothi - 203408<br>Ph:<br>GST IN No.:09BONPA9857F1ZH</div>
+            </div>
+            <div class="w-[55%] leading-tight pl-2">
+                <div contenteditable="true" spellcheck="false">Ship To<br>IRSHAD AHAMAD<br>111 7 INDRA NAGAR SATHA<br>BULANDSHAHR<br>BULANDSHAHR, - 203001<br>Mob: 9998865842</div>
+                <div class="mt-4" contenteditable="true" spellcheck="false">Bill To<br>ICICI LOMBARD GENERAL INSURANCE CO LTD<br>ELDECO CORPORATE-1 GOMTI NAGAR LUCKNOW<br>.<br>LUCKNOW -<br>Ph : GST IN No. : 09AAACI7904G1ZL</div>
+            </div>
+        </div>
+
+        <!-- Vehicle & Job Details -->
+        <div class="grid grid-cols-3 mb-6 leading-tight whitespace-nowrap">
+            <div>
+                <div class="flex"><span class="w-[60px]">BillType</span><span contenteditable="true" spellcheck="false">:Credit</span></div>
+                <div class="flex"><span class="w-[60px]">JC No.</span><span contenteditable="true" spellcheck="false">:3323</span></div>
+                <div class="flex"><span class="w-[60px]">KMs</span><span contenteditable="true" spellcheck="false">:6253</span></div>
+                <div class="flex"><span class="w-[60px]">RegnNo.</span><span contenteditable="true" spellcheck="false">:UP13CM0046</span></div>
+            </div>
+            <div>
+                <div class="flex"><span class="w-[70px]">JobType</span><span contenteditable="true" spellcheck="false">:Accident Repair</span></div>
+                <div class="flex"><span class="w-[70px]">FrameNo.</span><span contenteditable="true" spellcheck="false">:MD626BK30R3L06517</span></div>
+                <div class="flex"><span class="w-[70px]">Model</span><span contenteditable="true" spellcheck="false">:TVS NTORQ 125 RACE XP</span></div>
+            </div>
+            <div>
+                <div class="flex"><span class="w-[65px]">NxtDue</span><span contenteditable="true" spellcheck="false">:PAID SERVICE</span></div>
+                <div class="flex"><span class="w-[65px]">NxtDueDt</span><span contenteditable="true" spellcheck="false">:16/03/2026</span></div>
+                <div class="flex"><span class="w-[65px]">Mechanic</span><span contenteditable="true" spellcheck="false">:Rocky Kumar</span></div>
+            </div>
+        </div>
+
+        <!-- Main Items Table -->
+        <div class="mb-2">
+            <table id="invoiceTable">
+                <thead>
+                    <tr class="border-y border-black">
+                        <th class="py-1.5 text-left w-[12%]">Item No</th>
+                        <th class="py-1.5 text-left w-[18%]">Particulars</th>
+                        <th class="py-1.5 text-right w-[6%]">Qty</th>
+                        <th class="py-1.5 text-right w-[8%]">Rate</th>
+                        <th class="py-1.5 text-right w-[6%]">Disc</th>
+                        <th class="py-1.5 text-right w-[9%]">Taxable</th>
+                        <th class="py-1.5 text-right w-[9%]">HSN</th>
+                        <th class="py-1.5 text-right w-[6%]">SGST</th>
+                        <th class="py-1.5 text-right w-[7%]">Rate</th>
+                        <th class="py-1.5 text-right w-[6%]">CGST</th>
+                        <th class="py-1.5 text-right w-[7%]">Rate</th>
+                        <th class="py-1.5 text-right w-[8%]">MRP</th>
+                        <th class="no-print w-[4%]"></th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Item Row 1 -->
+                    <tr>
+                        <td class="pt-4"><div class="col-code" contenteditable="true" spellcheck="false">K2220910</div></td>
+                        <td class="pt-4"><div contenteditable="true" spellcheck="false">HEADLAMP<br>LED<br>PANEL<br>BOTTOM R</div></td>
+                        <td class="pt-4 text-right"><div class="col-qty num-format" contenteditable="true" spellcheck="false">1.00</div></td>
+                        <td class="pt-4 text-right"><div class="col-rate num-format" contenteditable="true" spellcheck="false">4263.56</div></td>
+                        <td class="pt-4 text-right"><div class="col-disc num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                        <td class="pt-4 text-right"><div class="col-taxable num-format" contenteditable="true" spellcheck="false">4263.56</div></td>
+                        <td class="pt-4 text-right"><div contenteditable="true" spellcheck="false">85122010</div></td>
+                        <td class="pt-4 text-right"><div class="col-sgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                        <td class="pt-4 text-right"><div class="col-sgst-v num-format" contenteditable="true" spellcheck="false">383.72</div></td>
+                        <td class="pt-4 text-right"><div class="col-cgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                        <td class="pt-4 text-right"><div class="col-cgst-v num-format" contenteditable="true" spellcheck="false">383.72</div></td>
+                        <td class="pt-4 text-right"><div class="col-mrp num-format" contenteditable="true" spellcheck="false">5031.00</div></td>
+                        <td class="pt-4 no-print text-center"><button onclick="deleteRow(this)" class="text-red-500 font-bold px-1 rounded hover:bg-red-100">X</button></td>
+                    </tr>
+                    <!-- Item Row 2 -->
+                    <tr>
+                        <td class="pt-3"><div class="col-code" contenteditable="true" spellcheck="false">KL2200805DB</div></td>
+                        <td class="pt-3"><div contenteditable="true" spellcheck="false">MATTE<br>BLACK +<br>TAPESET</div></td>
+                        <td class="pt-3 text-right"><div class="col-qty num-format" contenteditable="true" spellcheck="false">1.00</div></td>
+                        <td class="pt-3 text-right"><div class="col-rate num-format" contenteditable="true" spellcheck="false">1419.49</div></td>
+                        <td class="pt-3 text-right"><div class="col-disc num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                        <td class="pt-3 text-right"><div class="col-taxable num-format" contenteditable="true" spellcheck="false">1419.49</div></td>
+                        <td class="pt-3 text-right"><div contenteditable="true" spellcheck="false">87141090</div></td>
+                        <td class="pt-3 text-right"><div class="col-sgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                        <td class="pt-3 text-right"><div class="col-sgst-v num-format" contenteditable="true" spellcheck="false">127.75</div></td>
+                        <td class="pt-3 text-right"><div class="col-cgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                        <td class="pt-3 text-right"><div class="col-cgst-v num-format" contenteditable="true" spellcheck="false">127.75</div></td>
+                        <td class="pt-3 text-right"><div class="col-mrp num-format" contenteditable="true" spellcheck="false">1675.00</div></td>
+                        <td class="pt-3 no-print text-center"><button onclick="deleteRow(this)" class="text-red-500 font-bold px-1 rounded hover:bg-red-100">X</button></td>
+                    </tr>
+                    <!-- Item Row 3 -->
+                    <tr>
+                        <td class="pt-3 pb-4"><div class="col-code" contenteditable="true" spellcheck="false">L40</div></td>
+                        <td class="pt-3 pb-4"><div contenteditable="true" spellcheck="false">LABOUR<br>CHARGE</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-qty num-format" contenteditable="true" spellcheck="false">1.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-rate num-format" contenteditable="true" spellcheck="false">400.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-disc num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-taxable num-format" contenteditable="true" spellcheck="false">400.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div contenteditable="true" spellcheck="false">998714</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-sgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-sgst-v num-format" contenteditable="true" spellcheck="false">36.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-cgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-cgst-v num-format" contenteditable="true" spellcheck="false">36.00</div></td>
+                        <td class="pt-3 pb-4 text-right"><div class="col-mrp num-format" contenteditable="true" spellcheck="false">472.00</div></td>
+                        <td class="pt-3 pb-4 no-print text-center"><button onclick="deleteRow(this)" class="text-red-500 font-bold px-1 rounded hover:bg-red-100">X</button></td>
+                    </tr>
+                </tbody>
+
+                <!-- Totals inside Table -->
+                <tfoot id="tableFooter">
+                    <!-- Top border for Parts Total -->
+                    <tr class="border-t border-gray-300">
+                        <td colspan="2" class="text-right py-2"><span class="mr-[15%]">Parts Total</span></td>
+                        <td class="text-right py-2"><span id="parts-qty" class="num-format" contenteditable="true" spellcheck="false">2.00</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"><span contenteditable="true" spellcheck="false">0.00</span></td>
+                        <td class="text-right py-2"><span id="parts-taxable" class="num-format" contenteditable="true" spellcheck="false">5683.05</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"><span id="parts-sgst" class="num-format" contenteditable="true" spellcheck="false">511.47</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"><span id="parts-cgst" class="num-format" contenteditable="true" spellcheck="false">511.47</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="no-print"></td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="text-right pb-2"><span class="mr-[15%]">Labour Total</span></td>
+                        <td class="text-right pb-2"><span id="labour-qty" class="num-format" contenteditable="true" spellcheck="false">1.00</span></td>
+                        <td class="text-right pb-2"></td>
+                        <td class="text-right pb-2"><span contenteditable="true" spellcheck="false">0.00</span></td>
+                        <td class="text-right pb-2"><span id="labour-taxable" class="num-format" contenteditable="true" spellcheck="false">400.00</span></td>
+                        <td class="text-right pb-2"></td>
+                        <td class="text-right pb-2"></td>
+                        <td class="text-right pb-2"><span id="labour-sgst" class="num-format" contenteditable="true" spellcheck="false">36.00</span></td>
+                        <td class="text-right pb-2"></td>
+                        <td class="text-right pb-2"><span id="labour-cgst" class="num-format" contenteditable="true" spellcheck="false">36.00</span></td>
+                        <td class="text-right pb-2"></td>
+                        <td class="no-print"></td>
+                    </tr>
+                    <tr class="border-y border-gray-300">
+                        <td colspan="2" class="text-right py-2"><span class="mr-[15%]">Sub Total</span></td>
+                        <td class="text-right py-2"><span id="sub-qty" class="num-format" contenteditable="true" spellcheck="false">3.00</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"><span contenteditable="true" spellcheck="false">0.00</span></td>
+                        <td class="text-right py-2"><span id="sub-taxable" class="num-format" contenteditable="true" spellcheck="false">6083.05</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"><span id="sub-sgst" class="num-format" contenteditable="true" spellcheck="false">547.47</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="text-right py-2"><span id="sub-cgst" class="num-format" contenteditable="true" spellcheck="false">547.47</span></td>
+                        <td class="text-right py-2"></td>
+                        <td class="no-print"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Grand Totals Container -->
+        <div class="flex justify-end pr-2 mt-4">
+            <div class="w-48">
+                <div class="flex justify-between py-0.5"><span class="text-left w-24">Grand Total</span><span id="grand-total" class="num-format text-right flex-1" contenteditable="true" spellcheck="false">7177.99</span></div>
+                <div class="flex justify-between py-0.5"><span class="text-left w-24">Round Off</span><span id="round-off" class="num-format text-right flex-1" contenteditable="true" spellcheck="false">0.01</span></div>
+                <div class="border-t border-dashed border-gray-400 my-1"></div>
+                <div class="flex justify-between py-0.5"><span class="text-left w-24">Net Total</span><span id="net-total" class="num-format text-right flex-1" contenteditable="true" spellcheck="false">7178.00</span></div>
+            </div>
+        </div>
+
+        <!-- Amount in Words -->
+        <div class="text-center mt-2 mb-4 text-[12px]">
+            ( Rupees <span id="amount-words" contenteditable="true" spellcheck="false">Seven Thousand One Hundred Seventy Eight Only</span> )
+        </div>
+
+        <!-- Bottom Signatures and Details (Updated Layout) -->
+        <div class="flex flex-col">
+            <!-- Signatures -->
+            <div class="flex flex-col items-end pr-2 mb-4">
+                <div contenteditable="true" spellcheck="false">For Brothers Automobiles</div>
+                <div class="h-10"></div> <!-- Gap for signature -->
+                <div contenteditable="true" spellcheck="false">Authorised Signatory</div>
+            </div>
+
+            <!-- Disclaimer Text (Full width) -->
+            <div class="text-[10px] text-justify leading-snug mb-4">
+                The Motor Vehicles Act in India mandates that all vehicles operating in public place must have valid motor vehicle insurance. Your vehicle insurance policy have expired on <span class="font-bold" contenteditable="true" spellcheck="false">06-11-2025</span>. Renew your motor vehicle insurance to avoid inconvenience & possible penal action by key authorities under MV Act-1988.
+            </div>
+            
+            <!-- App Download & QRs -->
+            <div class="flex items-start text-[10px] leading-snug">
+                <div class="w-[45%] pr-2">
+                    Download TVS Connect App to book a service,<br>
+                    Check Service History, Get Mileage & riding<br>
+                    improvement tips, Contact road side assistance and<br>
+                    much more
+                </div>
+                <div class="w-[55%] flex justify-around px-8">
+                    <!-- Mock QR Code 1 -->
+                    <div class="w-14 h-14">
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=TVS1" alt="QR" class="w-full h-full opacity-80" />
+                    </div>
+                    <!-- Mock QR Code 2 -->
+                    <div class="w-14 h-14">
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=TVS2" alt="QR" class="w-full h-full opacity-80" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script to Handle Calculations and Dynamics -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.querySelector('.print-container');
+
+            // Listen for any text input changes inside the container
+            container.addEventListener('input', (e) => {
+                // Synchronize Invoice Date with Top Left Date
+                if (e.target.id === 'invoice-date-input') {
+                    const topDateDisplay = document.getElementById('top-date-display');
+                    let text = e.target.innerText.trim();
+                    // Remove leading colon if present
+                    if(text.startsWith(':')) text = text.substring(1).trim();
+                    
+                    // Format with a comma for the top display
+                    let parts = text.split(/\s+/);
+                    if (parts.length >= 2) {
+                        let datePart = parts[0].replace(',', '');
+                        topDateDisplay.innerText = datePart + ', ' + parts.slice(1).join(' ');
+                    } else {
+                        topDateDisplay.innerText = text;
+                    }
+                }
+
+                // If the edit happened inside a table row, recalculate that specific row first
+                if (e.target.closest('#tableBody tr')) {
+                    const row = e.target.closest('tr');
+                    // Check if the changed field impacts calculations
+                    if(e.target.classList.contains('col-qty') || 
+                       e.target.classList.contains('col-rate') || 
+                       e.target.classList.contains('col-disc') || 
+                       e.target.classList.contains('col-sgst-p') || 
+                       e.target.classList.contains('col-cgst-p') ||
+                       e.target.classList.contains('col-code')) {
+                        calculateRow(row);
+                    }
+                }
+                // Always recalculate grand totals when anything changes
+                calculateTotals();
+            });
+
+            // Auto-format decimals (.00) when the user clicks out (blurs) of a number field
+            container.addEventListener('focusout', (e) => {
+                if (e.target.classList.contains('num-format')) {
+                    let val = parseFloat(e.target.innerText.replace(/,/g, ''));
+                    if (!isNaN(val)) {
+                        // Prevent cursor jump by checking if it already matches
+                        if(e.target.innerText !== val.toFixed(2)) {
+                            e.target.innerText = val.toFixed(2);
+                        }
+                    } else if (e.target.innerText.trim() === '') {
+                        e.target.innerText = '0.00';
+                    }
+                    calculateTotals(); // Extra check
+                }
+            });
+
+            // Helper to get float from editable div safely
+            const getFloat = (el) => {
+                if(!el) return 0;
+                let val = parseFloat(el.innerText.replace(/,/g, ''));
+                return isNaN(val) ? 0 : val;
+            };
+
+            // Calculate values for a single row
+            function calculateRow(row) {
+                const qtyEl = row.querySelector('.col-qty');
+                const rateEl = row.querySelector('.col-rate');
+                const discEl = row.querySelector('.col-disc');
+                const taxableEl = row.querySelector('.col-taxable');
+                const sgstPEl = row.querySelector('.col-sgst-p');
+                const sgstVEl = row.querySelector('.col-sgst-v');
+                const cgstPEl = row.querySelector('.col-cgst-p');
+                const cgstVEl = row.querySelector('.col-cgst-v');
+                const mrpEl = row.querySelector('.col-mrp');
+
+                if(!qtyEl || !rateEl) return;
+
+                let qty = getFloat(qtyEl);
+                let rate = getFloat(rateEl);
+                let disc = getFloat(discEl);
+                let sgstP = getFloat(sgstPEl);
+                let cgstP = getFloat(cgstPEl);
+
+                let taxable = (qty * rate) - disc;
+                let sgstV = taxable * (sgstP / 100);
+                let cgstV = taxable * (cgstP / 100);
+                let mrp = taxable + sgstV + cgstV;
+
+                if(taxableEl) taxableEl.innerText = taxable.toFixed(2);
+                if(sgstVEl) sgstVEl.innerText = sgstV.toFixed(2);
+                if(cgstVEl) cgstVEl.innerText = cgstV.toFixed(2);
+                if(mrpEl) mrpEl.innerText = mrp.toFixed(2);
+            }
+
+            // Calculate all summary footers
+            window.calculateTotals = function() {
+                let partsQty = 0, partsTaxable = 0, partsSgst = 0, partsCgst = 0;
+                let labourQty = 0, labourTaxable = 0, labourSgst = 0, labourCgst = 0;
+
+                const rows = document.querySelectorAll('#tableBody tr');
+                rows.forEach(row => {
+                    const code = row.querySelector('.col-code')?.innerText.trim().toUpperCase() || '';
+                    const qty = getFloat(row.querySelector('.col-qty'));
+                    const taxable = getFloat(row.querySelector('.col-taxable'));
+                    const sgst = getFloat(row.querySelector('.col-sgst-v'));
+                    const cgst = getFloat(row.querySelector('.col-cgst-v'));
+
+                    // Split into Labour vs Parts based on Code
+                    if (code.startsWith('L')) {
+                        labourQty += qty;
+                        labourTaxable += taxable;
+                        labourSgst += sgst;
+                        labourCgst += cgst;
+                    } else {
+                        partsQty += qty;
+                        partsTaxable += taxable;
+                        partsSgst += sgst;
+                        partsCgst += cgst;
+                    }
+                });
+
+                // Set Parts Totals
+                document.getElementById('parts-qty').innerText = partsQty.toFixed(2);
+                document.getElementById('parts-taxable').innerText = partsTaxable.toFixed(2);
+                document.getElementById('parts-sgst').innerText = partsSgst.toFixed(2);
+                document.getElementById('parts-cgst').innerText = partsCgst.toFixed(2);
+
+                // Set Labour Totals
+                document.getElementById('labour-qty').innerText = labourQty.toFixed(2);
+                document.getElementById('labour-taxable').innerText = labourTaxable.toFixed(2);
+                document.getElementById('labour-sgst').innerText = labourSgst.toFixed(2);
+                document.getElementById('labour-cgst').innerText = labourCgst.toFixed(2);
+
+                // Set Sub Totals
+                const subQty = partsQty + labourQty;
+                const subTaxable = partsTaxable + labourTaxable;
+                const subSgst = partsSgst + labourSgst;
+                const subCgst = partsCgst + labourCgst;
+
+                document.getElementById('sub-qty').innerText = subQty.toFixed(2);
+                document.getElementById('sub-taxable').innerText = subTaxable.toFixed(2);
+                document.getElementById('sub-sgst').innerText = subSgst.toFixed(2);
+                document.getElementById('sub-cgst').innerText = subCgst.toFixed(2);
+
+                // Compute Final Maths
+                const grandTotalExact = subTaxable + subSgst + subCgst;
+                const netTotal = Math.round(grandTotalExact);
+                const roundOff = netTotal - grandTotalExact;
+
+                document.getElementById('grand-total').innerText = grandTotalExact.toFixed(2);
+                document.getElementById('round-off').innerText = roundOff.toFixed(2);
+                document.getElementById('net-total').innerText = netTotal.toFixed(2);
+
+                // Convert Net Total to Words dynamically
+                document.getElementById('amount-words').innerText = numberToWords(netTotal) + " Only";
+            }
+
+            // Converter for Amount in Words
+            function numberToWords(num) {
+                if (num === 0) return "Zero";
+                const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
+                const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+                const inWords = (n) => {
+                    let str = '';
+                    if (n > 99) {
+                        str += a[Math.floor(n / 100)] + 'Hundred ';
+                        n %= 100;
+                    }
+                    if (n > 19) {
+                        str += b[Math.floor(n / 10)] + ' ';
+                        n %= 10;
+                    }
+                    if (n > 0) {
+                        str += a[n];
+                    }
+                    return str;
+                };
+
+                let result = '';
+                if (Math.floor(num / 10000000) > 0) {
+                    result += inWords(Math.floor(num / 10000000)) + 'Crore ';
+                    num %= 10000000;
+                }
+                if (Math.floor(num / 100000) > 0) {
+                    result += inWords(Math.floor(num / 100000)) + 'Lakh ';
+                    num %= 100000;
+                }
+                if (Math.floor(num / 1000) > 0) {
+                    result += inWords(Math.floor(num / 1000)) + 'Thousand ';
+                    num %= 1000;
+                }
+                if (num > 0) {
+                    result += inWords(num);
+                }
+                return result.trim().replace(/\s+/g, ' ');
+            }
+        });
+
+        // Updated addRow function keeping classes intact
+        function addRow() {
+            const tbody = document.getElementById('tableBody');
+            const newRow = document.createElement('tr');
+            
+            newRow.innerHTML = `
+                <td class="pt-3"><div class="col-code" contenteditable="true" spellcheck="false">ITEM NO</div></td>
+                <td class="pt-3"><div contenteditable="true" spellcheck="false">ITEM NAME</div></td>
+                <td class="pt-3 text-right"><div class="col-qty num-format" contenteditable="true" spellcheck="false">1.00</div></td>
+                <td class="pt-3 text-right"><div class="col-rate num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                <td class="pt-3 text-right"><div class="col-disc num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                <td class="pt-3 text-right"><div class="col-taxable num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                <td class="pt-3 text-right"><div contenteditable="true" spellcheck="false"></div></td>
+                <td class="pt-3 text-right"><div class="col-sgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                <td class="pt-3 text-right"><div class="col-sgst-v num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                <td class="pt-3 text-right"><div class="col-cgst-p num-format" contenteditable="true" spellcheck="false">9.00</div></td>
+                <td class="pt-3 text-right"><div class="col-cgst-v num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                <td class="pt-3 text-right"><div class="col-mrp num-format" contenteditable="true" spellcheck="false">0.00</div></td>
+                <td class="pt-3 no-print text-center"><button onclick="deleteRow(this)" class="text-red-500 font-bold px-1 rounded hover:bg-red-100">X</button></td>
+            `;
+            tbody.appendChild(newRow);
+            
+            // Recalculate totals after adding row
+            if(typeof window.calculateTotals === 'function') window.calculateTotals();
+        }
+
+        function deleteRow(btn) {
+            const row = btn.parentNode.parentNode;
+            row.parentNode.removeChild(row);
+            
+            // Recalculate totals after deleting row
+            if(typeof window.calculateTotals === 'function') window.calculateTotals();
+        }
+
+        // --- Lock Screen Logic ---
+        function checkPin() {
+            const pin = document.getElementById('pinInput').value;
+            const errorMsg = document.getElementById('errorMessage');
+            const loginCard = document.getElementById('loginCard');
+            
+            if (pin === '0001') {
+                // Sahi PIN (Correct PIN)
+                errorMsg.classList.add('opacity-0');
+                const lockScreen = document.getElementById('lockScreen');
+                const appContent = document.getElementById('appContent');
+
+                // Fade out lock screen
+                lockScreen.classList.add('opacity-0'); 
+                
+                setTimeout(() => {
+                    lockScreen.style.display = 'none';
+                    appContent.classList.remove('hidden');
+                    // App open hone par ek smooth fade-in effect
+                    appContent.style.animation = 'fadeIn 0.5s ease-out forwards';
+                }, 500);
+            } else {
+                // Galat PIN (Incorrect PIN) - Shake Animation
+                errorMsg.classList.remove('opacity-0');
+                const pinInput = document.getElementById('pinInput');
+                pinInput.value = '';
+                pinInput.focus();
+                
+                loginCard.style.transform = 'translateX(10px)';
+                setTimeout(() => loginCard.style.transform = 'translateX(-10px)', 100);
+                setTimeout(() => loginCard.style.transform = 'translateX(10px)', 200);
+                setTimeout(() => loginCard.style.transform = 'translateX(0)', 300);
+            }
+        }
+
+        // Enter press karne par login button trigger karein
+        document.getElementById('pinInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkPin();
+            }
+        });
+        
+        // Keyframes for fade-in (Dynamically injected)
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        `;
+        document.head.appendChild(style);
+
+    </script>
+    </div> <!-- Close appContent div -->
+</body>
+</html>
