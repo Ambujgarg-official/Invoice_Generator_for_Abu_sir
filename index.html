@@ -75,7 +75,13 @@
             }
             @page {
                 size: A4;
-                margin: 0;
+                margin-top: 10mm;
+                margin-bottom: 0;
+                margin-left: 0;
+                margin-right: 0;
+            }
+            @page :first {
+                margin-top: 0;
             }
         }
     </style>
@@ -306,7 +312,7 @@
         </div>
 
         <!-- Bottom Signatures and Details (Updated Layout) -->
-        <div class="flex flex-col">
+        <div class="flex flex-col break-inside-avoid">
             <!-- Signatures -->
             <div class="flex flex-col items-end pr-2 mb-4">
                 <div contenteditable="true" spellcheck="false">For Brothers Automobiles</div>
